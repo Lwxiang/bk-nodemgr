@@ -62,6 +62,9 @@ const (
 
 	// PlatformResourceSystemConfig represents system configuration management.
 	PlatformResourceSystemConfig PlatformResource = "system_config"
+
+	// PlatformResourceCloudSecurityGroup represents cloud security group binding management.
+	PlatformResourceCloudSecurityGroup PlatformResource = "cloud_security_group"
 )
 
 // AuthResource describes a single resource instance used for authorization checks.

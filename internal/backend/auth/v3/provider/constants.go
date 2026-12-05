@@ -53,6 +53,7 @@ func platformResourceDisplayNames() map[types.PlatformResource]string {
 		types.PlatformResourceSchedulerWorkflow: "定时任务调度",
 		types.PlatformResourceGlobalSettings:    "全局配置",
 		types.PlatformResourceSystemConfig:      "系统配置",
+		types.PlatformResourceCloudSecurityGroup: "云安全组",
 	}
 }
 
@@ -62,6 +63,7 @@ func allPlatformResources() []types.PlatformResource {
 		types.PlatformResourceSchedulerWorkflow,
 		types.PlatformResourceGlobalSettings,
 		types.PlatformResourceSystemConfig,
+		types.PlatformResourceCloudSecurityGroup,
 	}
 }
 

@@ -101,6 +101,7 @@ const (
 	ActionPackageManage Action = "package_manage"
 	// ActionPackageHistoryView represents the action to view package history.
 	ActionPackageHistoryView Action = "package_history_view"
+
 )
 
 // ActionDisplayName returns the human-readable display name for the given action.
@@ -175,6 +176,7 @@ func ActionDisplayName(a Action) string {
 		return "管理资源包"
 	case ActionPackageHistoryView:
 		return "查看资源包历史"
+
 	default:
 		return ""
 	}

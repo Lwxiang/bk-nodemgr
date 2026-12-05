@@ -26,6 +26,7 @@ type SystemConfig struct {
 	IAM                      SystemConfigIAM
 	NodeEventDataID          SystemConfigNodeEventDataID
 	DefaultDirectNetworkUnit SystemConfigDefaultDirectNetworkUnit
+	CloudSecurityGroup       SystemConfigCloudSecurityGroup
 	GSEDeployConfigs         []SystemConfigGSEDeploy
 }
 
@@ -52,6 +53,11 @@ type SystemConfigNodeEventDataID struct {
 type SystemConfigDefaultDirectNetworkUnit struct {
 	Enabled bool
 	Name    string
+}
+
+// SystemConfigCloudSecurityGroup describes the cloud security group service switch.
+type SystemConfigCloudSecurityGroup struct {
+	Enabled bool
 }
 
 // SystemConfigGSEDeploy describes the configured installation defaults for one generation and OS.

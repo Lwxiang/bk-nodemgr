@@ -140,6 +140,16 @@ type IStorageAccessPoint interface {
 	// ListAccessPoint lists accesspoint by page and conditions.
 	ListAccessPoint(nCtx contextx.IContext, page types.Page, conditions ...*types.AccessPointCondition) (
 		[]*types.AccessPoint, int64, error)
+
+	// ListCloudSecurityGroupBindings lists access point binding rows by exact topology conditions.
+	ListCloudSecurityGroupBindings(
+		nCtx contextx.IContext, page types.Page, condition *types.CloudSecurityGroupBindingCondition,
+	) ([]types.CloudSecurityGroupBinding, int64, error)
+
+	// UpdateCloudSecurityGroupPoolBinding updates only the binding fields of one access point.
+	UpdateCloudSecurityGroupPoolBinding(
+		nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+	) error
 }
 
 // IStorageHost this interface defines the operations which is only for host.

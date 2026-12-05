@@ -558,6 +558,9 @@ func (s *Storage) CreateNetworkUnit(nCtx contextx.IContext, networkUnit *types.N
 			return nil
 		}
 
+		// New access points always start unbound; centralized binding management owns these fields.
+		clearCloudSecurityGroupBindings(accessPoints)
+
 		// create accesspoints first.
 		var accessPointIDs []int64
 		accessPointIDs, err = s.daoAccessPoint.CreateMany(nCtx, accessPoints...)
@@ -688,9 +691,7 @@ func (s *Storage) upsertNetworkUnitAccessPoints(
 ) ([]int64, error) {
 
 	if len(oldAccessPoints) > 0 {
-		var err error
-		err = s.daoAccessPoint.UpdateMany(nCtx, oldAccessPoints...)
-		if err != nil {
+		if err := s.daoAccessPoint.UpdateTopologyFields(nCtx, oldAccessPoints...); err != nil {
 			logger.G.Sys().WithErr(err).Error("failed to update networkunit, failed to update accesspoint")
 			return nil, err
 		}
@@ -700,6 +701,7 @@ func (s *Storage) upsertNetworkUnitAccessPoints(
 		return accessPointIDs, nil
 	}
 
+	clearCloudSecurityGroupBindings(newAccessPoints)
 	createdAccessPointIDs, err := s.daoAccessPoint.CreateMany(nCtx, newAccessPoints...)
 	if err != nil {
 		logger.G.Sys().WithErr(err).Error("failed to update networkunit, failed to create accesspoint")
@@ -879,6 +881,33 @@ func (s *Storage) ListAccessPoint(nCtx contextx.IContext, page types.Page, condi
 	})
 
 	return results, num, err
+}
+
+// ListCloudSecurityGroupBindings lists access point binding rows by exact topology conditions.
+func (s *Storage) ListCloudSecurityGroupBindings(
+	nCtx contextx.IContext, page types.Page, condition *types.CloudSecurityGroupBindingCondition,
+) ([]types.CloudSecurityGroupBinding, int64, error) {
+
+	var bindings []types.CloudSecurityGroupBinding
+	var total int64
+	err := s.WrapFn(nCtx, metricOperationListCloudSecurityGroupBindings, func(nCtx contextx.IContext) error {
+		var err error
+		bindings, total, err = s.listCloudSecurityGroupBindings(nCtx, page, condition)
+
+		return err
+	})
+
+	return bindings, total, err
+}
+
+// UpdateCloudSecurityGroupPoolBinding updates only the binding fields of one access point.
+func (s *Storage) UpdateCloudSecurityGroupPoolBinding(
+	nCtx contextx.IContext, accessPointID int64, binding types.CloudSecurityGroupPoolBinding,
+) error {
+
+	return s.WrapFn(nCtx, metricOperationUpdateCloudSecurityGroupPoolBinding, func(nCtx contextx.IContext) error {
+		return s.daoAccessPoint.UpdateCloudSecurityGroupPoolBinding(nCtx, accessPointID, binding)
+	})
 }
 
 // AccessPointResult describes the accesspoint result in networkunit handlers.
