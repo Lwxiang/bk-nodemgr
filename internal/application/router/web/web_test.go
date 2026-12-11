@@ -23,6 +23,7 @@ import (
 	"html/template"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/frontsetting"
@@ -33,9 +34,11 @@ import (
 )
 
 type testFrontSetting struct {
+	domain  string
 	siteURL string
 }
 
+func (s testFrontSetting) BKDomain() string { return s.domain }
 func (s testFrontSetting) BKSiteURL() string {
 	if s.siteURL != "" {
 		return s.siteURL
@@ -51,7 +54,7 @@ func (testFrontSetting) BKUserSaaSHost() string               { return "" }
 func (testFrontSetting) PasswordVaultSwitch() bool            { return false }
 func (testFrontSetting) PasswordVaultName() string            { return "" }
 func (testFrontSetting) BKUserWebURL() string                 { return "https://bkuser.example.com" }
-func (testFrontSetting) BKDomain() string                     { return "example.com" }
+func (testFrontSetting) BKCookieDomain() string               { return "example.com" }
 func (testFrontSetting) BKDocsCenterURL() string              { return "https://docs.example.com" }
 func (testFrontSetting) BKSharedResBaseJSURL() string         { return "" }
 func (testFrontSetting) BKAppNavOpenSourceURL() string        { return "https://nav.example.com" }
@@ -68,6 +71,7 @@ var _ frontsetting.IFrontSetting = testFrontSetting{}
 
 type testBKLoginHandler struct {
 	authType string
+	loginURL string
 
 	webUserInfo *types.WebUserInfo
 	webUserErr  error
@@ -75,8 +79,14 @@ type testBKLoginHandler struct {
 	gotToken string
 }
 
-func (h *testBKLoginHandler) GetLoginURL() string { return "https://bklogin.example.com" }
-func (h *testBKLoginHandler) GetAppCode() string  { return "bk_nodemgr" }
+func (h *testBKLoginHandler) GetLoginURL() string {
+	if h.loginURL != "" {
+		return h.loginURL
+	}
+
+	return "https://bklogin.example.com"
+}
+func (h *testBKLoginHandler) GetAppCode() string { return "bk_nodemgr" }
 func (h *testBKLoginHandler) Verify(_ contextx.IContext, _ string) (string, string, string, error) {
 	return "", "", "", nil
 }
@@ -178,6 +188,89 @@ func TestHandlerIndexFallbackWhenGetWebUserInfoFailed(t *testing.T) {
 	}
 	if body := recorder.Body.String(); body != "" {
 		t.Fatalf("Index() body = %q, want empty", body)
+	}
+}
+
+func TestHandlerIndexLoginRedirectUsesBKDomain(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	tests := []struct {
+		name     string
+		domain   string
+		siteURL  string
+		wantCURL string
+	}{
+		{
+			name:     "root",
+			domain:   "https://ops.example.com",
+			siteURL:  "/",
+			wantCURL: "https://ops.example.com/",
+		},
+		{
+			name:     "subpath",
+			domain:   "https://ops.example.com",
+			siteURL:  "/nodemgr/",
+			wantCURL: "https://ops.example.com/nodemgr/",
+		},
+		{
+			name:     "explicit port",
+			domain:   "http://127.0.0.1:28002",
+			siteURL:  "/",
+			wantCURL: "http://127.0.0.1:28002/",
+		},
+		{
+			name:    "origin omitted",
+			siteURL: "/",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+
+			req := httptest.NewRequest(http.MethodGet, "http://internal.example/?next=private", nil)
+			req.Host = "attacker.example"
+			req.Header.Set("X-Forwarded-Proto", "javascript,https")
+			ctx.Request = req
+
+			h := &handler{
+				frontSetting: testFrontSetting{
+					domain:  tt.domain,
+					siteURL: tt.siteURL,
+				},
+				bkloginHandler: &testBKLoginHandler{
+					authType: bksaasbklogin.CookieKeyBKToken,
+					loginURL: "https://bklogin.example.com/login?from=web&c_url=https%3A%2F%2Flegacy.example.com",
+				},
+			}
+
+			h.Index(ctx)
+
+			if recorder.Code != http.StatusFound {
+				t.Fatalf("Index() status = %d, want %d", recorder.Code, http.StatusFound)
+			}
+			location, err := url.Parse(recorder.Header().Get("Location"))
+			if err != nil {
+				t.Fatalf("parse Location: %v", err)
+			}
+			query := location.Query()
+			if got := query.Get("app_code"); got != "bk_nodemgr" {
+				t.Fatalf("app_code = %q, want bk_nodemgr", got)
+			}
+			if got := query.Get("from"); got != "web" {
+				t.Fatalf("from = %q, want web", got)
+			}
+			if tt.wantCURL == "" {
+				if query.Has("c_url") {
+					t.Fatalf("c_url = %q, want omitted", query.Get("c_url"))
+				}
+				return
+			}
+			if got := query.Get("c_url"); got != tt.wantCURL {
+				t.Fatalf("c_url = %q, want %q", got, tt.wantCURL)
+			}
+		})
 	}
 }
 

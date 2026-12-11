@@ -15,7 +15,7 @@ front:
   passwordVaultName: "password_vault"
   # bk user web url.
   bkUserWebURL: "__BK_NODEMGR_APPLICATION_USER_WEB_URL__"
-  # bk domain.
+  # Cookie domain and login callback origin (absolute HTTP(S) URL).
   bkDomain: "__BK_NODEMGR_APPLICATION_DOMAIN__"
   # bk docs center url prefix; the product doc link stays empty when it is empty.
   bkDocsCenterURL: "__BK_NODEMGR_APPLICATION_DOCS_CENTER_URL__"

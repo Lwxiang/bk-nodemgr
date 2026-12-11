@@ -68,12 +68,49 @@ func TestNewFrontSettingNormalizesURLs(t *testing.T) {
 	})
 	require.NoError(t, err)
 
+	require.Empty(t, setting.BKDomain())
 	require.Equal(t, "https://login.example.com", setting.BKLoginURL())
 	require.Equal(t, "https://user.example.com", setting.BKUserWebURL())
-	require.Equal(t, "domain.example.com", setting.BKDomain())
+	require.Equal(t, "domain.example.com", setting.BKCookieDomain())
 	require.Equal(t, "https://docs.example.com", setting.BKDocsCenterURL())
 	require.Equal(t, "https://shared-res.example.com/base.js", setting.BKSharedResBaseJSURL())
 	require.Equal(t, "https://github.com/TencentBlueKing/bk-nodemgr", setting.BKAppNavOpenSourceURL())
+}
+
+func TestNewFrontSettingBKDomain(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		domain string
+		want   string
+	}{
+		{name: "empty"},
+		{name: "host only", domain: "nodemgr.example.com"},
+		{name: "http root slash", domain: "http://nodemgr.example.com/", want: "http://nodemgr.example.com"},
+		{name: "https", domain: "https://nodemgr.example.com", want: "https://nodemgr.example.com"},
+		{name: "explicit port", domain: "http://127.0.0.1:28002/", want: "http://127.0.0.1:28002"},
+		{name: "ipv6", domain: "http://[::1]:28002", want: "http://[::1]:28002"},
+		{name: "unsupported scheme", domain: "javascript://nodemgr.example.com"},
+		{name: "credentials", domain: "https://user@nodemgr.example.com"},
+		{name: "non-root path", domain: "https://nodemgr.example.com/nodemgr"},
+		{name: "query", domain: "https://nodemgr.example.com?from=web"},
+		{name: "fragment", domain: "https://nodemgr.example.com#callback"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			setting, err := NewFrontSetting(Option{
+				BKLoginURL:           "https://login.example.com/",
+				BKRequestIDHeaderKEy: "X-Request-Id",
+				BKDomain:             tc.domain,
+			})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, setting.BKDomain())
+		})
+	}
 }
 
 func TestNewFrontSettingSiteURL(t *testing.T) {
@@ -100,6 +137,7 @@ func TestNewFrontSettingSiteURL(t *testing.T) {
 				BKSiteURL:            tc.siteURL,
 			})
 			require.NoError(t, err)
+			require.Empty(t, setting.BKDomain())
 			require.Equal(t, tc.want, setting.BKSiteURL())
 		})
 	}

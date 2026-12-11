@@ -1235,7 +1235,7 @@ application:
       passwordVaultName: "password_vault"
       ## bk user web url, default is empty.
       bkUserWebURL: ""
-      ## bk domain, default is empty.
+      ## Cookie domain and login callback origin (absolute HTTP(S) URL).
       bkDomain: ""
       ## bk docs center url prefix; the product doc link stays empty when it is empty.
       bkDocsCenterURL: ""

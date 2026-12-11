@@ -7,6 +7,10 @@ apigwSync:
 ## 节点管理 Web/API 服务 Ingress 示例；默认关闭。
 ## className 为空时使用 BCS Network Extension Ingress；非空时使用标准 Kubernetes Ingress。
 application:
+  config:
+    front:
+      ## Login callback origin used with bkSiteURL.
+      bkDomain: http://nodemgr.example.com/
   ingress:
     enabled: false
     className: nginx

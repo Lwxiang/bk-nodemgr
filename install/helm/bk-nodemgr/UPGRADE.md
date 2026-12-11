@@ -72,6 +72,18 @@ helm rollback bk-nodemgr <REVISION> --namespace bk-nodemgr --wait --timeout 15m
 
 **Helm rollback 不是数据恢复**：不会撤销 MongoDB/BKRepo 的数据变化、包默认版本、网关或 IAM 已完成的变更，也不会恢复宿主机目录。即使使用自动回滚选项，也需单独处置外部副作用；不满足数据兼容条件时按相应版本的恢复方案操作。
 
+## v3.0.1-alpha.135
+
+### Application 登录回跳使用 bkDomain 与站点路径
+
+**影响范围：** 使用 Application 首页 bklogin 跳转的部署。需要明确的登录后回跳地址时，将 `application.config.front.bkDomain` 配置为 NodeMgr 的公开绝对 `http(s)://host[:port]` 源站，站点路径仍由 `application.config.front.bkSiteURL` 单独配置。
+
+- `bkDomain` 必须指向 NodeMgr 的精确公开源站，不能使用平台父域，也不能包含站点路径、凭据、query 或 fragment。
+- `bkDomain` 为空、只有主机名或不符合源站格式时，Application 正常启动并继续跳转 bklogin，但不生成 `c_url`。
+- Chart 不从 `application.ingress.domain` 自动派生回跳地址；Helmfile、Compose 和独立部署同样使用 `bkDomain + bkSiteURL`。
+
+**升级后验证：** 从实际公开入口完成未登录跳转和登录回跳，确认 `c_url` 的协议、主机、端口及站点路径符合预期，并核对自定义代理后的地址不依赖客户端请求头。
+
 ## v3.0.1-alpha.114
 
 ### Application 的 bk_token 登录接口不再由租户模式选择

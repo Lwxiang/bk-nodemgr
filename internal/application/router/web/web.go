@@ -22,7 +22,6 @@ package web
 import (
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/bk-nodemgr/internal/application/frontsetting"
@@ -38,9 +37,6 @@ import (
 const (
 	// webUserInfoTimeout is the timeout for getting web user info from bklogin API.
 	webUserInfoTimeout = 3 * time.Second
-
-	// headerXForwardedProto is the standard proxy header carrying the original request scheme.
-	headerXForwardedProto = "X-Forwarded-Proto"
 )
 
 type handler struct {
@@ -76,7 +72,7 @@ func (h *handler) Index(ctx *gin.Context) {
 	// the anonymous page rendering.
 	if cookieErr != nil || token == "" {
 		if loginURL := h.bkloginHandler.GetLoginURL(); loginURL != "" {
-			ctx.Redirect(http.StatusFound, h.buildBKLoginRedirectURL(ctx, loginURL))
+			ctx.Redirect(http.StatusFound, h.buildBKLoginRedirectURL(loginURL))
 			return
 		}
 	}
@@ -124,7 +120,7 @@ func (h *handler) Index(ctx *gin.Context) {
 		"BK_USER_WEB_URL":             h.frontSetting.BKUserWebURL(),
 		"BK_TENANT":                   tenantID,
 		"BK_TENANT_MODE":              tenant.GetMode(),
-		"BK_DOMAIN":                   h.frontSetting.BKDomain(),
+		"BK_DOMAIN":                   h.frontSetting.BKCookieDomain(),
 		"BK_DOCS_CENTER_URL":          h.frontSetting.BKDocsCenterURL(),
 		"BK_SHARED_RES_BASE_JS_URL":   h.frontSetting.BKSharedResBaseJSURL(),
 		"BKAPP_NAV_OPEN_SOURCE_URL":   h.frontSetting.BKAppNavOpenSourceURL(),
@@ -141,50 +137,24 @@ func (h *handler) Index(ctx *gin.Context) {
 	})
 }
 
-// buildBKLoginRedirectURL appends the app_code and c_url query params to the bklogin
-// login url, where c_url points to the externally visible site root, so bklogin
-// redirects the browser back after a successful login even when a proxy strips the prefix.
-func (h *handler) buildBKLoginRedirectURL(ctx *gin.Context, loginURL string) string {
+// buildBKLoginRedirectURL adds app_code and an optional bkDomain-based c_url to loginURL.
+func (h *handler) buildBKLoginRedirectURL(loginURL string) string {
 	loginURLObj, err := url.Parse(loginURL)
 	if err != nil {
 		// loginURL is already validated when the bklogin handler is created.
 		return loginURL
 	}
 
-	// Reuse the parsed request url and fill in the absolute scheme and host to
-	// build the c_url, since the server sits behind a proxy or gateway.
-	cURL := *ctx.Request.URL
-	cURL.Scheme = forwardedProto(ctx)
-	cURL.Host = ctx.Request.Host
-	cURL.Path = ""
-	cURL.RawPath = ""
-	cURL = *cURL.JoinPath(h.frontSetting.BKSiteURL())
-
 	query := loginURLObj.Query()
 	if appCode := h.bkloginHandler.GetAppCode(); appCode != "" {
 		query.Set("app_code", appCode)
 	}
-	query.Set("c_url", cURL.String())
+	if origin := h.frontSetting.BKDomain(); origin != "" {
+		query.Set("c_url", origin+h.frontSetting.BKSiteURL())
+	} else {
+		query.Del("c_url")
+	}
 	loginURLObj.RawQuery = query.Encode()
 
 	return loginURLObj.String()
-}
-
-// forwardedProto returns the request scheme. It checks the direct TLS connection first
-// (e.g. direct https access or TLS passthrough without a proxy), then falls back to the
-// standard X-Forwarded-Proto proxy header, taking the first value when multiple proxies
-// are chained. It falls back to http when the header is absent or its first value is blank.
-func forwardedProto(ctx *gin.Context) string {
-	if ctx.Request.TLS != nil {
-		return "https"
-	}
-
-	proto := ctx.GetHeader(headerXForwardedProto)
-
-	first, _, _ := strings.Cut(proto, ",")
-	if first = strings.TrimSpace(first); first == "" {
-		return "http"
-	}
-
-	return first
 }

@@ -216,6 +216,7 @@ config:
 
   # 前端配置
   front:
+    bkDomain: "http://nodemgr.example.com/" # 完整 HTTP(S) 源站，用于登录回跳
     passwordVaultSwitch: true # 是否开启第三方密码库
     passwordVaultName: "password_vault" # 第三方密码库名字
 

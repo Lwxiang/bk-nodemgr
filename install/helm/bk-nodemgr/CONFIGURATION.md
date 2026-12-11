@@ -34,6 +34,22 @@
 | image.tag        | string | Chart对应的既定版本号      | 服务镜像标签 |
 | image.pullPolicy | string | IfNotPresent               | 镜像拉取策略 |
 
+## 公开源站与登录回跳
+
+`application.config.front.bkDomain` 继续用于 Cookie 域；当它同时是 NodeMgr 的公开绝对 HTTP(S) 源站时，Application 用它与 `bkSiteURL` 生成 bklogin 的 `c_url`：
+
+```yaml
+application:
+  config:
+    front:
+      bkDomain: https://ops.example.com/
+      bkSiteURL: /nodemgr/
+```
+
+上例生成的回跳地址为 `https://ops.example.com/nodemgr/`。`bkDomain` 只包含 `http` 或 `https` 协议、NodeMgr 主机和可选端口，末尾 `/` 可选；站点路径只由 `bkSiteURL` 提供，不要在 `bkDomain` 中重复填写，也不要使用平台父域、凭据、query 或 fragment。
+
+`bkDomain` 为空、只有主机名或不符合上述源站格式时，Application 仍正常启动并跳转 bklogin，但不会生成 `c_url`。回跳地址不会从请求的 `Host` 或 `X-Forwarded-Proto` 推导，也不从 `application.ingress.domain` 自动派生。Helm、Helmfile、Compose 和独立部署均使用同一套 `bkDomain + bkSiteURL` 规则。
+
 ## 站点根路径
 
 无论使用独立域名还是共享域名，都通过 `application.config.front.bkSiteURL` 设置站点根路径，无需额外开关。根路径部署填 `/`，挂载在 `/nodemgr/` 下时填 `/nodemgr/`：

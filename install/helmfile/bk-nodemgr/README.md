@@ -72,6 +72,8 @@ flowchart LR
 
 已有的 `application.config.front.bkSiteURL` 显式配置仍然生效；启用 Chart Ingress 时，它必须与入口路径一致，否则 Chart 渲染失败。高级覆盖仍使用 `overrides/application.yaml`；两处路径有变更时须保持一致。Grafana 继续使用 `global.ingress.grafanaPath`；Wiki 和 IAM 的外部地址需按各自配置填写，不随 Application 路径改写。
 
+`application.config.front.bkDomain` 为 NodeMgr 的公开绝对 HTTP(S) 源站时，Application 使用 `bkDomain + bkSiteURL` 生成登录 `c_url`。`bkDomain` 不包含站点路径、平台父域、凭据、query 或 fragment；只有主机名或为空时不生成 `c_url`，但不会阻止启动。Chart 不从 `global.ingress.domain` 自动派生回跳地址。
+
 ### API Gateway
 
 默认只配置 `global.bkApiUrlTmpl`，模板里的 `{gateway_name}` 会按下面的映射生成各服务使用的 endpoint。

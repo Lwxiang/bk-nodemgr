@@ -41,6 +41,9 @@ type IFrontSetting interface {
 	// BKSiteURL returns the externally visible site root path with a trailing slash.
 	BKSiteURL() string
 
+	// BKDomain returns the login callback domain.
+	BKDomain() string
+
 	// BKLoginURL the front setting field.
 	BKLoginURL() string
 
@@ -65,8 +68,8 @@ type IFrontSetting interface {
 	// BKUserSaaSHost the front setting field.
 	BKUserSaaSHost() string
 
-	// BKDomain the front setting field.
-	BKDomain() string
+	// BKCookieDomain returns the cookie domain.
+	BKCookieDomain() string
 
 	// BKDocsCenterURL the front setting field.
 	BKDocsCenterURL() string
@@ -106,6 +109,7 @@ var _ IFrontSetting = &FrontSetting{}
 
 // FrontSetting front setting.
 type FrontSetting struct {
+	bkDomain              string
 	bkSiteURL             string
 	bkloginURL            string
 	bkRequestIDHeaderKEy  string
@@ -118,7 +122,7 @@ type FrontSetting struct {
 	bkIamSaaSHost  string
 	bkUserSaaSHost string
 
-	bkDomain              string
+	bkCookieDomain        string
 	bkDocsCenterURL       string
 	bkSharedResBaseJSURL  string
 	bkAppNavOpenSourceURL string
@@ -216,6 +220,7 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 	}
 
 	return &FrontSetting{
+		bkDomain:                normalizeBKDomain(opt.BKDomain),
 		bkSiteURL:               strings.TrimRight(opt.BKSiteURL, "/") + "/",
 		bkloginURL:              normalizeFrontValue(opt.BKLoginURL, frontValueKindURL),
 		bkRequestIDHeaderKEy:    opt.BKRequestIDHeaderKEy,
@@ -225,7 +230,7 @@ func NewFrontSetting(opt Option) (*FrontSetting, error) {
 		bkUserWebURL:            normalizeFrontValue(opt.BKUserWebURL, frontValueKindURL),
 		bkIamSaaSHost:           opt.BKIamSaaSHost,
 		bkUserSaaSHost:          opt.BKUserSaaSHost,
-		bkDomain:                normalizeFrontValue(opt.BKDomain, frontValueKindHost),
+		bkCookieDomain:          normalizeFrontValue(opt.BKDomain, frontValueKindHost),
 		bkDocsCenterURL:         resolveBKDocsCenterNodemgrDocURL(opt.BKDocsCenterURL, opt.BKDocsCenterNodemgrDocPath),
 		bkSharedResBaseJSURL:    normalizeFrontValue(opt.BKSharedResBaseJSURL, frontValueKindURL),
 		bkAppNavOpenSourceURL:   normalizeFrontValue(opt.BKAppNavOpenSourceURL, frontValueKindURL),
@@ -303,9 +308,26 @@ func normalizeHost(raw string) string {
 	return strings.TrimRight(host, "/")
 }
 
+func normalizeBKDomain(raw string) string {
+	origin, err := url.Parse(raw)
+	if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Hostname() == "" ||
+		origin.User != nil || origin.Opaque != "" || (origin.Path != "" && origin.Path != "/") ||
+		strings.ContainsAny(raw, "?#") {
+
+		return ""
+	}
+
+	return normalizeURL(raw)
+}
+
 // BKSiteURL returns the externally visible site root path with a trailing slash.
 func (setting *FrontSetting) BKSiteURL() string {
 	return setting.bkSiteURL
+}
+
+// BKDomain returns the login callback domain.
+func (setting *FrontSetting) BKDomain() string {
+	return setting.bkDomain
 }
 
 // BKLoginURL get bk login url.
@@ -348,9 +370,9 @@ func (setting *FrontSetting) BKUserSaaSHost() string {
 	return setting.bkUserSaaSHost
 }
 
-// BKDomain get bk domain.
-func (setting *FrontSetting) BKDomain() string {
-	return setting.bkDomain
+// BKCookieDomain returns the cookie domain.
+func (setting *FrontSetting) BKCookieDomain() string {
+	return setting.bkCookieDomain
 }
 
 // BKDocsCenterURL get bk docs center url.
